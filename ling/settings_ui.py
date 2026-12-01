@@ -121,10 +121,20 @@ class SettingsWindow(object):
                  bg=BG, fg=HINT, font=('Microsoft YaHei', 8), wraplength=int(430 * self.s),
                  justify='left').pack(anchor='w', pady=(2, 0))
 
-        tk.Label(body, text='语音要自己准备：音色 ID 和 Key 都在 Breeze（api.breeze.blue）申请；'
-                            '留空就只发文字。发布包里不含任何作者的音色或 Key。',
-                 bg=BG, fg=HINT, font=('Microsoft YaHei', 8), wraplength=int(430 * self.s),
-                 justify='left').pack(anchor='w', pady=(2, 0))
+        _voice_row = tk.Frame(body, bg=BG)
+        _voice_row.pack(anchor='w', pady=(2, 0))
+        tk.Label(_voice_row, text='语音要自己准备：留空就只发文字。', bg=BG, fg=HINT,
+                 font=('Microsoft YaHei', 8)).pack(side='left')
+        _link = tk.Label(_voice_row, text='去 Breeze 申请音色/Key', bg=BG, fg='#1F5FAF',
+                         font=('Microsoft YaHei', 8, 'underline'), cursor='hand2')
+        _link.pack(side='left', padx=(6, 0))
+        def _open_breeze(_e=None):
+            try:
+                import webbrowser
+                webbrowser.open('https://api.breeze.blue')
+            except Exception:
+                pass
+        _link.bind('<Button-1>', _open_breeze)
 
         self.local_tuned_var = tk.BooleanVar(value=True)
         tune_row = tk.Frame(body, bg=BG)

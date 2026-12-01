@@ -43,8 +43,26 @@ def _read_key():
 
 
 def _ffmpeg():
+    """找 ffmpeg：本地 data → PATH → 自动下载（复用转换引擎的下载器）。"""
     p = paths.data_path('ffmpeg.exe')
-    return p if os.path.isfile(p) else ''
+    if os.path.isfile(p):
+        return p
+    try:
+        from . import convert_engine as ce
+        found = ce.ffmpeg_path(paths.DATA if hasattr(paths, 'DATA') else paths.data_path(''))
+        if found:
+            return found
+        # 没有就下一次（约 100MB，只在第一次用语音/转视频时发生）
+        got = ce.download_ffmpeg(paths.DATA if hasattr(paths, 'DATA') else paths.data_path(''))
+        if got:
+            return got
+    except Exception:
+        pass
+    try:
+        import shutil
+        return shutil.which('ffmpeg') or ''
+    except Exception:
+        return ''
 
 
 def synth(text, voice=None, speed=1.0, guidance=1.9, timeout=40):
