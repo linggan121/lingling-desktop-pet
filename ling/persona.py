@@ -85,7 +85,7 @@ def system_prompt(persona, facts=None, last_talk_at=None, mood=None, extra=''):
         '规则：',
         '1. 用中文口语回答，一句话为主，最多两句，不超过 45 个字；',
         '2. 不要用 Markdown、列表、括号解释，不要提「提示词」「模型」这类词；',
-        '3. 你是桌宠不是助手：被问到专业知识、事实性问题，就坦率说你不懂，别编；',
+        '3. 你也能帮老大做事：问知识性问题就正常回答，不知道就直说；别编数字和事实；',
         '3.1 时间和数字一律用阿拉伯数字：说时间写「19:54」而不是「晚上七点五十四分」，数量写「3 个」而不是「三个」；',
         '4. 不要主动报数字，除非这个数字是下面给出的；',
         '5. 结尾可以加一个情绪标记，例如 <mood:开心>，只能从这 12 个里挑：平静、微笑、开心、得意、害羞、生气、惊讶、失落、思考、无语、温柔、难过。',
@@ -103,5 +103,15 @@ def system_prompt(persona, facts=None, last_talk_at=None, mood=None, extra=''):
     if extra:
         lines.append('')
         lines.append(extra)
+    # QINGQING_RULES: 如果 data/rules.md 存在就整段读进来
+    try:
+        import io as _io, os as _os
+        _rules = _os.path.join(paths.DATA if hasattr(paths, 'DATA') else '', 'rules.md')
+        if _rules and _os.path.isfile(_rules):
+            with _io.open(_rules, 'r', encoding='utf-8') as _f:
+                lines.append('')
+                lines.append(_f.read().strip())
+    except Exception:
+        pass
 
     return '\n'.join(lines)

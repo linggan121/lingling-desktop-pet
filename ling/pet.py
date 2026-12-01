@@ -217,6 +217,7 @@ class Pet(object):
         self.root.after(600, self._roam_tick)
         self.root.after(5000, self._wardrobe_tick)
         self.root.after(60, self._pump_ui)
+        self.root.after(3000, self._reminder_tick)
 
     def _compute_layout(self):
         s = self.scale
@@ -721,6 +722,25 @@ class Pet(object):
         config.save(self.cfg)
         if self.wardrobe.auto:
             self._set_outfit(self.wardrobe.resolve(), announce=True)
+
+    def _reminder_tick(self):
+        """每 20 秒看一次有没有到点的提醒。"""
+        try:
+            from . import remind as _remind
+            for item in _remind.due():
+                text = item.get('text') or '提醒'
+                _remind.mark_done(item)
+                msg = '到点了：' + text
+                self._chat_add('灵灵', msg)
+                self.say(msg[:40], 6000)
+                self._chat_msgs.append({'role': 'assistant', 'content': msg})
+                self._save_history()
+        except Exception:
+            pass
+        try:
+            self.root.after(20000, self._reminder_tick)
+        except Exception:
+            pass
 
     def _wardrobe_tick(self):
         try:
@@ -1466,8 +1486,48 @@ class Pet(object):
         self._last_talk = time.time()
         self._save_history()
 
+        self._want_voice = bool(re.search(r'(用|发|说)?语音|说出来|念给我|读给我听', q))
         if self._handle_file_request(q):
             return
+
+        # 文件操作技能（看目录/搜文件/读文本/复制移动/删除进回收站）
+        try:
+            from . import ops as _ops
+            _handled, _reply, _links = _ops.handle(q)
+            if _handled:
+                self._chat_add('灵灵', _reply, links=_links)
+                self.say(_reply[:40], 4200)
+                self._chat_msgs.append({'role': 'assistant', 'content': _reply})
+                self._save_history()
+                return
+        except Exception:
+            pass
+
+        # 定时提醒
+        try:
+            from . import remind as _remind
+            _handled, _reply = _remind.handle(q)
+            if _handled:
+                self._chat_add('灵灵', _reply)
+                self.say(_reply[:40], 4200)
+                self._chat_msgs.append({'role': 'assistant', 'content': _reply})
+                self._save_history()
+                return
+        except Exception:
+            pass
+
+        # 命令执行（白名单 + 危险拦截 + 改动的要确认）
+        try:
+            from . import shell_skill as _shell
+            _handled, _reply = _shell.handle(q)
+            if _handled:
+                self._chat_add('灵灵', _reply)
+                self.say(_reply[:40], 5000)
+                self._chat_msgs.append({'role': 'assistant', 'content': _reply})
+                self._save_history()
+                return
+        except Exception:
+            pass
 
         if not llm.ready(self.cfg.get('llm')):
             self.root.after(240, lambda: self._say_offline(q))
@@ -1515,6 +1575,19 @@ class Pet(object):
                     pass
                 self.say(clean[:40], 4200)
                 self.play_mood(emo)
+                want_voice = getattr(self, '_want_voice', False)
+                mode = str(self.cfg.get('tts_mode') or 'intent')
+                if self.cfg.get('tts') and (want_voice or mode == 'always'):
+                    try:
+                        from . import voice as _voice
+                        threading.Thread(target=_voice.speak, args=(clean, self.cfg), daemon=True).start()
+                    except Exception:
+                        pass
+                    if want_voice:
+                        try:
+                            label.config(text='（语音已发）')
+                        except Exception:
+                            pass
                 self._chat_msgs.append({'role': 'assistant', 'content': clean})
                 self._save_history()
                 self._maybe_extract()

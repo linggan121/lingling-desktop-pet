@@ -33,3 +33,19 @@ data/chat_log.json
 
 data/ffmpeg.exe
 data/ffmpeg_download.zip
+
+# 个人数据与密钥（不要提交）
+data/settings.json
+data/memory.json
+data/chat_log.json
+data/history.json
+data/reminders.json
+data/ops-roots.json
+data/breeze-key.txt
+data/breeze-key
+data/*.bak-*
+data/ffmpeg.exe
+python/
+__pycache__/
+*.pyc
+tests/_tmp/

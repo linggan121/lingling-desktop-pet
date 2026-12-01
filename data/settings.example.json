@@ -1,0 +1,12 @@
+{
+  "llm": {
+    "provider": "siliconflow",
+    "base_url": "https://api.siliconflow.cn/v1",
+    "model": "Qwen/Qwen2.5-7B-Instruct",
+    "api_key": ""
+  },
+  "tts": false,
+  "tts_voice": "",
+  "tts_speed": 1.0,
+  "tts_guidance": 1.9
+}

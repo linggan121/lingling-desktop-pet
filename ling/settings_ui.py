@@ -81,8 +81,19 @@ class SettingsWindow(object):
         self.key_entry = tk.Entry(form, textvariable=self.key_var, show='*',
                                   font=('Consolas', 9), relief='solid', bd=1)
         self.vision_var = tk.StringVar()
+        # 语音（TTS）：全部由用户自己填，包里不带任何音色或 Key
+        self.tts_var = tk.BooleanVar(value=False)
+        self.tts_voice_var = tk.StringVar()
+        self.tts_key_var = tk.StringVar()
         self.vision_entry = tk.Entry(form, textvariable=self.vision_var,
                                      font=('Consolas', 9), relief='solid', bd=1)
+
+        self.tts_check = tk.Checkbutton(form, text='', variable=self.tts_var,
+                                        bg=BG, activebackground=BG, selectcolor=BG)
+        self.tts_voice_entry = tk.Entry(form, textvariable=self.tts_voice_var,
+                                        font=('Consolas', 9), relief='solid', bd=1)
+        self.tts_key_entry = tk.Entry(form, textvariable=self.tts_key_var, show='*',
+                                      font=('Consolas', 9), relief='solid', bd=1)
 
         rows = [
             ('服务商', self.provider_box),
@@ -90,6 +101,9 @@ class SettingsWindow(object):
             ('模型名', self.model_entry),
             ('API Key', self.key_entry),
             ('视觉模型', self.vision_entry),
+            ('启用语音', self.tts_check),
+            ('音色 ID', self.tts_voice_entry),
+            ('语音 Key', self.tts_key_entry),
         ]
         for i, (label, widget) in enumerate(rows):
             tk.Label(form, text=label, bg=BG, fg=TEXT, width=7, anchor='w',
@@ -104,6 +118,11 @@ class SettingsWindow(object):
                  bg=BG, fg=HINT, font=('Microsoft YaHei', 8)).pack(anchor='w', pady=(2, 0))
         tk.Label(body, text='视觉模型 = 看屏幕用的多模态模型；留空就用上面的对话模型'
                             '（需支持图片，例如 gpt-4o / glm-4v / qwen-vl-plus / llava）。',
+                 bg=BG, fg=HINT, font=('Microsoft YaHei', 8), wraplength=int(430 * self.s),
+                 justify='left').pack(anchor='w', pady=(2, 0))
+
+        tk.Label(body, text='语音要自己准备：音色 ID 和 Key 都在 Breeze（api.breeze.blue）申请；'
+                            '留空就只发文字。发布包里不含任何作者的音色或 Key。',
                  bg=BG, fg=HINT, font=('Microsoft YaHei', 8), wraplength=int(430 * self.s),
                  justify='left').pack(anchor='w', pady=(2, 0))
 
@@ -221,6 +240,21 @@ class SettingsWindow(object):
         self.model_var.set(cfg.get('model') or preset.get('model', ''))
         self.key_var.set(cfg.get('api_key') or '')
         self.vision_var.set(cfg.get('vision_model') or '')
+        try:
+            self.tts_var.set(bool(cfg.get('tts')))
+            self.tts_voice_var.set(cfg.get('tts_voice') or '')
+        except Exception:
+            pass
+        try:
+            import io as _io, os as _os
+            from . import paths as _paths
+            for _f in (_paths.data_path('breeze-key.txt'), _paths.data_path('breeze-key')):
+                if _os.path.isfile(_f):
+                    with _io.open(_f, encoding='utf-8') as _fh:
+                        self.tts_key_var.set(_fh.read().strip().splitlines()[0].strip())
+                    break
+        except Exception:
+            pass
         tuned = cfg.get('local_tuned')
         try:
             self.local_tuned_var.set(True if tuned is None else bool(tuned))
@@ -636,11 +670,26 @@ class SettingsWindow(object):
             'api_key': self.key_var.get().strip(),
             'vision_model': self.vision_var.get().strip(),
             'local_tuned': bool(self.local_tuned_var.get()),
+            'tts': bool(self.tts_var.get()),
+            'tts_voice': self.tts_voice_var.get().strip(),
         }
 
     # ---------------- 动作 ----------------
     def _save(self, silent=False):
         cfg = self._collect()
+        # 语音 Key 单独落在 data/breeze-key.txt（不进 settings.json，避免整份配置外泄时带出 Key）
+        try:
+            import io as _io, os as _os
+            from . import paths as _paths
+            k = self.tts_key_var.get().strip()
+            f = _paths.data_path('breeze-key.txt')
+            if k:
+                with _io.open(f, 'w', encoding='utf-8') as fh:
+                    fh.write(k)
+            elif _os.path.isfile(f):
+                _os.remove(f)
+        except Exception:
+            pass
         if self.on_save:
             self.on_save(cfg)
         if not silent:
