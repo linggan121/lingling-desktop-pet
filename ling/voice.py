@@ -47,6 +47,28 @@ def _ffmpeg():
     p = paths.data_path('ffmpeg.exe')
     if os.path.isfile(p):
         return p
+    # ① 国内 CDN 直下（单文件，27MB gz → 78MB exe，比 GitHub/gyan 快很多）
+    try:
+        import gzip
+        import urllib.request
+        data = paths.DATA if hasattr(paths, 'DATA') else paths.data_path('')
+        dst = os.path.join(data, 'ffmpeg.exe')
+        url = 'https://registry.npmmirror.com/-/binary/ffmpeg-static/b5.0.1/win32-x64.gz'
+        req = urllib.request.Request(url, headers={'User-Agent': 'lingling'})
+        with urllib.request.urlopen(req, timeout=300) as r:
+            raw = r.read()
+        exe = gzip.decompress(raw)
+        if exe[:2] == b'MZ':
+            with open(dst, 'wb') as f:
+                f.write(exe)
+            try:
+                os.chmod(dst, 0o755)
+            except Exception:
+                pass
+            return dst
+    except Exception:
+        pass
+
     try:
         from . import convert_engine as ce
         found = ce.ffmpeg_path(paths.DATA if hasattr(paths, 'DATA') else paths.data_path(''))
